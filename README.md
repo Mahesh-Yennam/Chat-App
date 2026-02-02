@@ -1,6 +1,6 @@
 # Chat App
 
-Node.js, express, express-session, socket.io, ejs, mongoose
+Node.js, express, express-session, socket.io, ejs, mongoose, bcrypt
 
 npm i
 

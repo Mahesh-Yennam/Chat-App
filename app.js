@@ -4,7 +4,7 @@ const { Server } = require('socket.io');
 const session = require('express-session');
 const path = require('path');
 const mongoose = require('mongoose');
-// const url = require('url');
+const bcrypt = require('bcrypt');
 
 // Import Models
 const User = require('./models/User.js');
@@ -13,15 +13,12 @@ const Message = require('./models/Message.js');
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
+const saltRounds = 10;
 
 // Database Connection
 mongoose.connect('mongodb://127.0.0.1:27017/chatAppDB')
     .then(() => console.log('Connected to MongoDB Successfully'))
     .catch(err => console.error('MongoDB Connection Error:', err));
-
-
-// const __filename = url.fileURLToPath(import.meta.url);
-// const __dirname = path.dirname(__filename);
 
 // Middleware
 app.set('view engine', 'ejs');
@@ -46,7 +43,8 @@ app.get('/signup', (req, res) => res.render('signup'));
 app.post('/signup', async (req, res) => {
     try {
         const { username, email, password } = req.body;
-        const user = new User({ username, email, password });
+        const hashedPassword = await bcrypt.hash(password, saltRounds);
+        const user = new User({ username, email, password: hashedPassword });
         await user.save();
         res.redirect('/');
     } catch (err) {
@@ -57,7 +55,8 @@ app.post('/signup', async (req, res) => {
 // Login Logic
 app.post('/login', async (req, res) => {
     const user = await User.findOne({ email: req.body.email });
-    if (user && user.password === req.body.password) {
+    const match = await bcrypt.compare(req.body.password, user.password);
+    if (user && match) {
         req.session.userId = user._id;
         req.session.username = user.username;
         res.redirect('/chats');
