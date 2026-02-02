@@ -1,0 +1,59 @@
+body {
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  background-color: #f0f2f5;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  margin: 0;
+}
+.auth-card {
+  background: white;
+  padding: 2.5rem;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  width: 100%;
+  max-width: 380px;
+}
+h2 {
+  margin-top: 0;
+  color: #1c1e21;
+  text-align: center;
+}
+p {
+  text-align: center;
+  color: #606770;
+  font-size: 15px;
+  margin-bottom: 20px;
+}
+.form-group {
+  margin-bottom: 1rem;
+}
+input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #dddfe2;
+  border-radius: 6px;
+  font-size: 16px;
+  box-sizing: border-box;
+}
+.reg-btn {
+  width: 100%;
+  padding: 12px;
+  background-color: #42b72a;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.footer-link {
+  text-align: center;
+  margin-top: 15px;
+  font-size: 14px;
+}
+.footer-link a {
+  color: #1877f2;
+  text-decoration: none;
+}

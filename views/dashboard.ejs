@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat Dashboard</title>
+    <link rel="stylesheet" href="/dashboard.css">
+</head>
+
+<body>
+
+    <div class="dashboard-container">
+        <div class="sidebar">
+            <div class="chat-header">
+                <div class="avatar">
+                    <%= user.username.charAt(0) %>
+                </div>
+                <h3 style="margin-left: 10px;">My Chats</h3>
+            </div>
+            <div class="user-list">
+                <% otherUsers.forEach(u=> { %>
+                    <a href="/dashboard/<%= u._id %>" style="text-decoration:none; color:inherit;">
+                        <div
+                            class="user-item <%= activeReceiver && activeReceiver._id.equals(u._id) ? 'active' : '' %>">
+                            <div class="avatar-container">
+                                <div class="avatar" style="background-color: '<%= u.avatarColor %>'">
+                                    <%= u.username.charAt(0) %>
+                                </div>
+                                <div id="dot-<%= u._id %>" class="status-dot <%= u.status %>"></div>
+                            </div>
+                            <div class="user-info">
+                                <p class="user-name">
+                                    <%= u.username %>
+                                </p>
+                                <p id="text-<%= u._id %>" class="status-text">
+                                    <%= u.status==='online' ? 'Online' : 'Offline' %>
+                                </p>
+                            </div>
+                        </div>
+                    </a>
+                    <% }) %>
+            </div>
+        </div>
+
+        <div class="main-chat">
+            <% if (activeReceiver) { %>
+                <header class="chat-header">
+                    <div class="avatar-container">
+                        <div class="avatar">
+                            <%= activeReceiver.username.charAt(0) %>
+                        </div>
+                        <div id="status-dot-header" class="status-dot <%= activeReceiver.status %>"></div>
+                    </div>
+                    <div class="user-details">
+                        <h3>
+                            <%= activeReceiver.username %>
+                        </h3>
+                        <p id="status-text-header" class="status-text">
+                            <%= activeReceiver.status==='online' ? 'Active Now' : 'Offline' %>
+                        </p>
+                    </div>
+                </header>
+
+                <div class="chat-messages" id="message-box">
+                    <% chatHistory.forEach(chat=> { %>
+                        <div
+                            class="message <%= chat.sender.toString() === user._id.toString() ? 'sent' : 'received' %>">
+                            <%= chat.content %>
+                                <span class="timestamp">
+                                    <%= chat.createdAt.toLocaleTimeString([], {hour: '2-digit' , minute:'2-digit'}) %>
+                                        <% if(chat.sender.toString()===user._id.toString()) { %>
+                                            <span class="tick <%= chat.status %>">
+                                                <%= chat.status==='sent' ? '✓' : '✓✓' %>
+                                            </span>
+                                            <% } %>
+                                </span>
+                        </div>
+                        <% }) %>
+                </div>
+
+                <form class="chat-input-area" id="chat-form">
+                    <input type="text" id="msg-input" placeholder="Type a message..." autocomplete="off" required>
+                    <button type="submit" class="send-btn">Send</button>
+                </form>
+                <% } else { %>
+                    <div class="no-chat-selected">
+                        <div class="avatar" style="width:100px; height:100px; font-size:40px;">?</div>
+                        <p>Select a user to start chatting</p>
+                    </div>
+                    <% } %>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        const currentUserId = '<%= user._id %>';
+        socket.emit('user-online', currentUserId);
+
+        <% if (activeReceiver) { %>
+            const receiverId = '<%= activeReceiver._id %>';
+
+            // Notify server we've read these messages
+            socket.emit('mark-as-read', { senderId: receiverId, receiverId: currentUserId });
+
+            // Handle sending
+            document.getElementById('chat-form').onsubmit = (e) => {
+                e.preventDefault();
+                const msg = document.getElementById('msg-input').value;
+                socket.emit('send-message', { senderId: currentUserId, receiverId, msg });
+
+                // Check if receiver is online to determine initial tick status
+                const receiverStatus = document.getElementById('status-dot-header').classList.contains('online') ? 'delivered' : 'sent';
+                appendMessage(msg, 'sent', true, receiverStatus);
+                document.getElementById('msg-input').value = '';
+            };
+
+            // Handle receiving
+            socket.on('receive-message', (data) => {
+                if (data.senderId === receiverId) {
+                    appendMessage(data.msg, 'received', false);
+
+                    // IMPORTANT: Tell the sender I have seen this new message
+                    socket.emit('mark-as-read', {
+                        senderId: receiverId,
+                        receiverId: currentUserId
+                    });
+                }
+            });
+
+            // Handle real-time ticks
+            socket.on('messages-seen', (data) => {
+                // If the person I am currently talking to has seen my messages
+                if (data.by === receiverId) {
+                    const allTicks = document.querySelectorAll('.sent .tick');
+                    allTicks.forEach(tick => {
+                        tick.className = 'tick read';
+                        tick.innerHTML = '✓✓';
+                    });
+                }
+            });
+        <% } %>
+
+        socket.on('update-status', (data) => {
+            // Global status updates for the sidebar
+            const dot = document.getElementById(`dot-${data.userId}`);
+            const text = document.getElementById(`text-${data.userId}`);
+            if (dot) dot.className = `status-dot ${data.status}`;
+            if (text) text.innerText = data.status === 'online' ? 'Online' : 'Offline';
+
+            // Update header if chatting with this person
+            if (typeof receiverId !== 'undefined' && data.userId === receiverId) {
+                document.getElementById('status-dot-header').className = `status-dot ${data.status}`;
+                document.getElementById('status-text-header').innerText = data.status === 'online' ? 'Active Now' : 'Offline';
+
+                // If receiver just came online, update sent messages to delivered
+                if (data.status === 'online') {
+                    const sentTicks = document.querySelectorAll('.sent .tick.sent');
+                    sentTicks.forEach(tick => {
+                        tick.className = 'tick delivered';
+                        tick.innerHTML = '✓✓';
+                    });
+                }
+            }
+        });
+
+        function appendMessage(msg, type, isSent, initialStatus = 'sent') {
+            const div = document.createElement('div');
+            div.className = `message ${type}`;
+
+            // Logic: If I'm sending it, show appropriate ticks based on receiver status
+            let ticks = '';
+            if (isSent) {
+                ticks = `<span class="tick ${initialStatus}">${initialStatus === 'sent' ? '✓' : '✓✓'}</span>`;
+            }
+
+            div.innerHTML = `
+            ${msg} 
+            <span class="timestamp">
+                ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                ${ticks}
+            </span>
+            `;
+
+            const box = document.getElementById('message-box');
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // Function to automatically scroll the chat to the bottom
+        function scrollToBottom() {
+            const messageBox = document.getElementById('message-box');
+            if (messageBox) {
+                messageBox.scrollTop = messageBox.scrollHeight;
+            }
+        }
+
+        // Function to format the current time for messages
+        function getTime() {
+            return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        // Initialize scroll on load if in a chat room
+        window.onload = () => {
+            scrollToBottom();
+        };
+    </script>
+</body>
+
+</html>
